@@ -1,0 +1,16 @@
+{
+  "name": "mathe-rakete",
+  "version": "1.0.0",
+  "description": "Mathe-Rakete 🚀 — spielerisches Mathe-Training für Kinder von 8 bis 14, 6 Level A–F",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "check": "node --check app.js && node --check data.js && node --check generators.js",
+    "selfcheck": "node scripts/selfcheck.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  },
+  "license": "MIT"
+}
