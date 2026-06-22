@@ -34,7 +34,7 @@ const LEVELS = [
     blurb: "Profi-Level – die Königsklasse!" }
 ];
 const LEVEL_BY_ID = Object.fromEntries(LEVELS.map((l) => [l.id, l]));
-const ROUND_SIZE = 5; // Aufgaben pro Runde
+const ROUND_SIZE = 3; // Aufgaben pro Runde
 
 /* ---------- Bereiche (Filterleiste) ---------- */
 const GRUPPEN = [
@@ -152,7 +152,7 @@ const ACHIEVEMENTS = [
   { id: "lvlC",      name: "Mittendrin",          emoji: "🟡", stat: "levelC",     val: 20,  txt: "20 Aufgaben auf Level C gelöst." },
   { id: "lvlD",      name: "Selbst getippt",      emoji: "🟠", stat: "levelD",     val: 20,  txt: "20 Aufgaben auf Level D gelöst." },
   { id: "lvlF",      name: "Profi-Pilot",         emoji: "🟣", stat: "levelF",     val: 20,  txt: "20 Aufgaben auf Level F gelöst." },
-  { id: "alleLevel", name: "Allrounder",          emoji: "🎖️", stat: "alleLevel",  val: 1,   txt: "Auf allen 6 Leveln je 5 Aufgaben gelöst." },
+  { id: "alleLevel", name: "Allrounder",          emoji: "🎖️", stat: "alleLevel",  val: 1,   txt: "Auf allen 6 Leveln (A–F) geübt." },
 
   // — Bereiche gemeistert —
   { id: "grund50",   name: "Grundrechen-Held",    emoji: "➕", stat: "areaGrund",  val: 50,  txt: "50 Grundrechenaufgaben gelöst." },

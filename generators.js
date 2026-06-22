@@ -92,6 +92,30 @@ function fixedOpts(correct, candidates) {
   while (out.length < 4) { const cs = String((Number(correct) || 0) + k); if (!out.includes(cs)) out.push(cs); k++; }
   return shuffleArr(out);
 }
+/* 4 String-Optionen mit GARANTIERT genau einer richtigen Lösung.
+   makeWrong() liefert einen Distraktor-Kandidaten, isValid(x) === true bedeutet
+   "ist (auch) richtig" und wird darum niemals als Distraktor zugelassen. So kann
+   bei Aufgaben wie „Welche Zahl ist eine Primzahl?" nie eine zweite richtige
+   Antwort in die Auswahl rutschen. */
+function mcWrong(correct, makeWrong, isValid) {
+  const cs = String(correct);
+  const out = new Set([cs]);
+  let guard = 0;
+  while (out.size < 4 && guard++ < 1000) {
+    const x = makeWrong();
+    if (x == null || (isValid && isValid(x))) continue;
+    const s = String(x);
+    if (s !== cs) out.add(s);
+  }
+  // Notfall-Auffüllung: deterministisch einen sicheren (nicht-richtigen) Wert suchen.
+  for (let x = 2; out.size < 4 && x < 100000; x++) {
+    if (isValid && isValid(x)) continue;
+    const s = String(x);
+    if (s !== cs && !out.has(s)) out.add(s);
+  }
+  return shuffleArr([...out]);
+}
+function divisors(n) { const r = []; for (let i = 1; i <= n; i++) if (n % i === 0) r.push(i); return r; }
 
 /* ---------- Bruch-Helfer ---------- */
 function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; }
@@ -328,22 +352,41 @@ function umwandeln(L) {
    GEOMETRIE & GRÖSSEN
    ========================================================= */
 function flaeche(L) {
-  if (L === 0) { const s = rng.int(2, 9); return T(`Ein Quadrat hat die Seite ${s} cm.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, s * s, `Fläche Quadrat = Seite · Seite = ${s} · ${s}.`, { unit: "cm²" }); }
-  if (L === 1) { const a = rng.int(3, 12), b = rng.int(3, 12); return T(`Rechteck: ${a} cm lang, ${b} cm breit.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, a * b, `Fläche Rechteck = Länge · Breite = ${a} · ${b}.`, { unit: "cm²" }); }
-  if (L === 2) { const a = rng.int(4, 20), b = rng.int(3, 15); return T(`Rechteck: ${a} cm lang, ${b} cm breit.<br><span class="q-sub">Wie groß ist der Umfang?</span>`, 2 * (a + b), `Umfang = 2 · (Länge + Breite) = 2 · (${a} + ${b}).`, { unit: "cm" }); }
-  if (L === 3) { const g = rng.int(4, 20), h = rng.pick([2, 4, 6, 8, 10]); return T(`Dreieck: Grundseite ${g} cm, Höhe ${h} cm.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, g * h / 2, `Fläche Dreieck = (Grundseite · Höhe) : 2 = (${g} · ${h}) : 2.`, { unit: "cm²" }); }
-  if (L === 4) { const a = rng.int(10, 40), b = rng.int(8, 30); return T(`Rechteck: ${a} cm × ${b} cm.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, a * b, `Fläche = Länge · Breite = ${a} · ${b}.`, { unit: "cm²" }); }
-  const r = rng.int(2, 10); const ans = Math.round(3.14 * r * r * 100) / 100;
-  return T(`Kreis mit Radius ${r} cm.<br><span class="q-sub">Fläche? (π ≈ 3,14, auf 2 Stellen runden)</span>`, ans, `Fläche Kreis = π · r · r = 3,14 · ${r} · ${r}.`, { unit: "cm²" });
+  const r = rng;
+  const quadratF = (mx) => { const a = r.int(2, mx); return T(`Ein <b>Quadrat</b> hat die Seitenlänge ${a} cm.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, a * a, `A = a · a = ${a} · ${a} = ${a * a} cm².`, { unit: "cm²", formel: "Quadrat: A = a · a" }); };
+  const quadratU = (mx) => { const a = r.int(2, mx); return T(`Ein <b>Quadrat</b> hat die Seitenlänge ${a} cm.<br><span class="q-sub">Wie groß ist der Umfang?</span>`, 4 * a, `U = 4 · a = 4 · ${a} = ${4 * a} cm.`, { unit: "cm", formel: "Quadrat: U = 4 · a" }); };
+  const rechteckF = (mx) => { const a = r.int(3, mx), b = r.int(3, mx); return T(`Ein <b>Rechteck</b> ist ${a} cm lang und ${b} cm breit.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, a * b, `A = Länge · Breite = ${a} · ${b} = ${a * b} cm².`, { unit: "cm²", formel: "Rechteck: A = Länge · Breite" }); };
+  const rechteckU = (mx) => { const a = r.int(3, mx), b = r.int(3, mx); return T(`Ein <b>Rechteck</b> ist ${a} cm lang und ${b} cm breit.<br><span class="q-sub">Wie groß ist der Umfang?</span>`, 2 * (a + b), `U = 2 · (Länge + Breite) = 2 · (${a} + ${b}) = ${2 * (a + b)} cm.`, { unit: "cm", formel: "Rechteck: U = 2 · (Länge + Breite)" }); };
+  const dreieckF = (mx) => { const g = r.int(4, mx), h = r.pick([2, 4, 6, 8, 10, 12]); return T(`Ein <b>Dreieck</b> hat die Grundseite ${g} cm und die Höhe ${h} cm.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, g * h / 2, `A = (Grundseite · Höhe) : 2 = (${g} · ${h}) : 2 = ${g * h / 2} cm².`, { unit: "cm²", formel: "Dreieck: A = (Grundseite · Höhe) : 2" }); };
+  const parallelF = (mx) => { const g = r.int(4, mx), h = r.int(3, mx - 2); return T(`Ein <b>Parallelogramm</b> hat die Grundseite ${g} cm und die Höhe ${h} cm.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, g * h, `A = Grundseite · Höhe = ${g} · ${h} = ${g * h} cm².`, { unit: "cm²", formel: "Parallelogramm: A = Grundseite · Höhe" }); };
+  const fehltSeite = () => { const a = r.int(3, 12), b = r.int(3, 12), A = a * b; return T(`Ein <b>Rechteck</b> hat die Fläche ${A} cm² und ist ${a} cm lang.<br><span class="q-sub">Wie breit ist es?</span>`, b, `Breite = Fläche : Länge = ${A} : ${a} = ${b} cm.`, { unit: "cm", formel: "Rechteck: Breite = Fläche : Länge" }); };
+  const trapezF = () => { const a = r.int(6, 16), c = r.int(2, a - 2), h = r.pick([2, 4, 6, 8]), A = (a + c) / 2 * h; return T(`Ein <b>Trapez</b> hat die parallelen Seiten ${a} cm und ${c} cm und die Höhe ${h} cm.<br><span class="q-sub">Wie groß ist die Fläche?</span>`, A, `A = (a + c) : 2 · h = (${a} + ${c}) : 2 · ${h} = ${fmt(A)} cm².`, { unit: "cm²", formel: "Trapez: A = (a + c) : 2 · Höhe" }); };
+  const kreisF = () => { const rad = r.int(2, 10), A = Math.round(3.14 * rad * rad * 100) / 100; return T(`Ein <b>Kreis</b> hat den Radius ${rad} cm.<br><span class="q-sub">Wie groß ist die Fläche? (π ≈ 3,14)</span>`, A, `A = π · r · r = 3,14 · ${rad} · ${rad} = ${fmt(A)} cm².`, { unit: "cm²", formel: "Kreis: A = π · r · r" }); };
+  const kreisU = () => { const rad = r.int(2, 12), U = Math.round(2 * 3.14 * rad * 100) / 100; return T(`Ein <b>Kreis</b> hat den Radius ${rad} cm.<br><span class="q-sub">Wie groß ist der Umfang? (π ≈ 3,14)</span>`, U, `U = 2 · π · r = 2 · 3,14 · ${rad} = ${fmt(U)} cm.`, { unit: "cm", formel: "Kreis: U = 2 · π · r" }); };
+
+  let pool;
+  if (L === 0) pool = [() => quadratF(9), () => rechteckF(9), () => quadratU(9)];
+  else if (L === 1) pool = [() => rechteckF(12), () => quadratF(12), () => rechteckU(12), () => quadratU(12)];
+  else if (L === 2) pool = [() => rechteckU(20), () => quadratU(20), () => rechteckF(15), () => dreieckF(16)];
+  else if (L === 3) pool = [() => dreieckF(20), () => parallelF(16), () => rechteckF(25), () => rechteckU(25), fehltSeite];
+  else if (L === 4) pool = [() => parallelF(20), () => dreieckF(28), fehltSeite, () => rechteckU(40), trapezF];
+  else pool = [kreisF, kreisU, trapezF, () => dreieckF(30)];
+  return rng.pick(pool)();
 }
 
 function volumen(L) {
-  if (L === 0) { const a = rng.int(2, 5); return T(`Würfel mit Kantenlänge ${a} cm.<br><span class="q-sub">Wie groß ist das Volumen?</span>`, a * a * a, `Volumen Würfel = a · a · a = ${a} · ${a} · ${a}.`, { unit: "cm³" }); }
-  if (L === 1) { const a = rng.int(2, 6), b = rng.int(2, 6), c = rng.int(2, 6); return T(`Quader: ${a} cm × ${b} cm × ${c} cm.<br><span class="q-sub">Volumen?</span>`, a * b * c, `Volumen = Länge · Breite · Höhe = ${a} · ${b} · ${c}.`, { unit: "cm³" }); }
-  if (L === 2) { const a = rng.int(3, 10), b = rng.int(3, 10), c = rng.int(2, 8); return T(`Quader: ${a} cm × ${b} cm × ${c} cm.<br><span class="q-sub">Volumen?</span>`, a * b * c, `Volumen = ${a} · ${b} · ${c}.`, { unit: "cm³" }); }
-  if (L === 3) { const a = rng.int(5, 12), b = rng.int(4, 12), c = rng.int(3, 10); return T(`Quader: ${a} cm × ${b} cm × ${c} cm.<br><span class="q-sub">Volumen?</span>`, a * b * c, `Volumen = ${a} · ${b} · ${c}.`, { unit: "cm³" }); }
-  if (L === 4) { const liter = rng.int(1, 9), ml = rng.pick([0, 250, 500, 750]); const x = liter + ml / 1000; return T(`${fmt(x)} Liter sind wie viele Milliliter?`, x * 1000, "1 Liter = 1000 ml.", { unit: "ml" }); }
-  const a = rng.int(8, 20), b = rng.int(6, 15), c = rng.int(4, 12); return T(`Quader: ${a} cm × ${b} cm × ${c} cm.<br><span class="q-sub">Volumen?</span>`, a * b * c, `Volumen = ${a} · ${b} · ${c}.`, { unit: "cm³" });
+  const r = rng;
+  const wuerfelV = (mx) => { const a = r.int(2, mx); return T(`Ein <b>Würfel</b> hat die Kantenlänge ${a} cm.<br><span class="q-sub">Wie groß ist das Volumen?</span>`, a * a * a, `V = a · a · a = ${a} · ${a} · ${a} = ${a * a * a} cm³.`, { unit: "cm³", formel: "Würfel: V = a · a · a" }); };
+  const quaderV = (mx) => { const a = r.int(2, mx[0]), b = r.int(2, mx[1]), c = r.int(2, mx[2]); return T(`Ein <b>Quader</b> ist ${a} cm × ${b} cm × ${c} cm groß.<br><span class="q-sub">Wie groß ist das Volumen?</span>`, a * b * c, `V = Länge · Breite · Höhe = ${a} · ${b} · ${c} = ${a * b * c} cm³.`, { unit: "cm³", formel: "Quader: V = Länge · Breite · Höhe" }); };
+  const wuerfelO = () => { const a = r.int(2, 9); return T(`Ein <b>Würfel</b> hat die Kantenlänge ${a} cm.<br><span class="q-sub">Wie groß ist die Oberfläche?</span>`, 6 * a * a, `O = 6 · a · a = 6 · ${a} · ${a} = ${6 * a * a} cm².`, { unit: "cm²", formel: "Würfel: O = 6 · a · a" }); };
+  const literMl = () => { const liter = r.int(1, 9), ml = r.pick([0, 250, 500, 750]), x = liter + ml / 1000; return T(`Wie viele Milliliter sind <b>${fmt(x)} Liter</b>?`, x * 1000, `1 Liter = 1000 ml, also ${fmt(x)} · 1000 = ${fmt(x * 1000)} ml.`, { unit: "ml", formel: "1 l = 1000 ml" }); };
+
+  if (L === 0) return rng.pick([() => wuerfelV(4), () => quaderV([4, 4, 4])])();
+  if (L === 1) return rng.pick([() => quaderV([6, 6, 6]), () => wuerfelV(5)])();
+  if (L === 2) return rng.pick([() => quaderV([10, 8, 8]), () => wuerfelV(6)])();
+  if (L === 3) return rng.pick([() => quaderV([12, 10, 8]), () => wuerfelV(8)])();
+  if (L === 4) return rng.pick([() => quaderV([15, 12, 10]), literMl, wuerfelO])();
+  return rng.pick([() => quaderV([20, 15, 12]), wuerfelO, () => wuerfelV(12)])();
 }
 
 const EINH = [
@@ -389,12 +432,31 @@ function zeit(L) {
 }
 
 function winkel(L) {
-  if (L === 0) { const opt = rng.pick([["ein rechter Winkel", 90], ["ein gestreckter Winkel", 180], ["eine volle Drehung", 360], ["ein halber rechter Winkel", 45]]); return { q: `Wie viel Grad hat ${opt[0]}?`, ansNum: opt[1], ansText: String(opt[1]), unit: "°", mc: true, options: fixedOpts(opt[1], [90, 180, 45, 360, 270, 120]), tipp: "Rechter Winkel = 90°, gestreckt = 180°, volle Drehung = 360°." }; }
-  if (L === 1) { const a = rng.pick([20, 30, 35, 40, 50, 60, 70, 25, 45]); return T(`Zwei Winkel ergeben zusammen 90°. Einer ist ${a}°.<br><span class="q-sub">Wie groß ist der andere?</span>`, 90 - a, `90° − ${a}° = ${90 - a}°.`, { unit: "°" }); }
-  if (L === 2) { const a = rng.int(20, 160); return T(`Zwei Winkel ergeben zusammen 180°. Einer ist ${a}°.<br><span class="q-sub">Wie groß ist der andere?</span>`, 180 - a, `180° − ${a}° = ${180 - a}°.`, { unit: "°" }); }
-  if (L === 3) { const a = rng.int(30, 90), b = rng.int(30, 150 - a); return T(`In einem Dreieck sind zwei Winkel ${a}° und ${b}°.<br><span class="q-sub">Wie groß ist der dritte?</span>`, 180 - a - b, `Die Winkelsumme im Dreieck ist 180°: 180 − ${a} − ${b}.`, { unit: "°" }); }
-  if (L === 4) { const a = rng.int(40, 200); return T(`Drei Winkel um einen Punkt: 360° insgesamt, zwei davon sind zusammen ${a}°.<br><span class="q-sub">Wie groß ist der dritte?</span>`, 360 - a, `Um einen Punkt sind es 360°: 360 − ${a}.`, { unit: "°" }); }
-  const a = rng.int(30, 70), b = rng.int(30, 100); return T(`Gleichschenkliges Dreieck: die Spitze hat ${a}°.<br><span class="q-sub">Wie groß ist EIN Basiswinkel?</span>`, (180 - a) / 2, `Die beiden Basiswinkel sind gleich: (180 − ${a}) : 2.`, { unit: "°" });
+  const r = rng;
+  if (L === 0) {
+    if (r.bool()) {
+      const opt = r.pick([["ein rechter Winkel", 90], ["ein gestreckter Winkel", 180], ["eine volle Drehung", 360],
+        ["ein halber rechter Winkel", 45], ["eine Vierteldrehung", 90], ["eine halbe Drehung", 180]]);
+      return { q: `Wie viel Grad hat <b>${opt[0]}</b>?`, ansNum: opt[1], ansText: String(opt[1]), unit: "°", mc: true,
+        options: fixedOpts(opt[1], [90, 180, 45, 360, 270, 120, 60]),
+        tipp: "Rechter Winkel = 90°, gestreckter Winkel = 180°, volle Drehung = 360°." };
+    }
+    const a = r.pick([20, 35, 50, 70, 88, 90, 110, 135, 160, 180]);
+    const art = a < 90 ? "spitz" : a === 90 ? "recht" : a < 180 ? "stumpf" : "gestreckt";
+    return { q: `Welche Art Winkel ist <b>${a}°</b>?`, ansNum: null, ansText: art, mc: true,
+      options: shuffleArr(["spitz", "recht", "stumpf", "gestreckt"]),
+      tipp: "spitz < 90°, recht = 90°, stumpf zwischen 90° und 180°, gestreckt = 180°." };
+  }
+  if (L === 1) { const a = r.pick([20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70]); return T(`Zwei Winkel ergänzen sich zu <b>90°</b> (Komplementwinkel). Einer ist ${a}°.<br><span class="q-sub">Wie groß ist der andere?</span>`, 90 - a, `β = 90° − α = 90° − ${a}° = ${90 - a}°.`, { unit: "°", formel: "Komplementwinkel: β = 90° − α" }); }
+  if (L === 2) { const a = r.int(20, 160); return T(`Zwei Winkel ergänzen sich zu <b>180°</b> (Nebenwinkel). Einer ist ${a}°.<br><span class="q-sub">Wie groß ist der andere?</span>`, 180 - a, `β = 180° − α = 180° − ${a}° = ${180 - a}°.`, { unit: "°", formel: "Nebenwinkel: β = 180° − α" }); }
+  if (L === 3) { const a = r.int(30, 90), b = r.int(30, 150 - a); return T(`In einem <b>Dreieck</b> sind zwei Winkel ${a}° und ${b}° groß.<br><span class="q-sub">Wie groß ist der dritte Winkel?</span>`, 180 - a - b, `γ = 180° − α − β = 180° − ${a}° − ${b}° = ${180 - a - b}°.`, { unit: "°", formel: "Dreieck: α + β + γ = 180°" }); }
+  if (L === 4) {
+    if (r.bool()) { const a = r.int(40, 200); return T(`Um einen <b>Punkt</b> liegen Winkel mit zusammen 360°. Zwei davon sind zusammen ${a}°.<br><span class="q-sub">Wie groß ist der dritte?</span>`, 360 - a, `γ = 360° − ${a}° = ${360 - a}°.`, { unit: "°", formel: "Vollwinkel um einen Punkt = 360°" }); }
+    const a = r.int(60, 170); return T(`In einem <b>Viereck</b> sind drei Winkel 90°, 90° und ${a}°.<br><span class="q-sub">Wie groß ist der vierte Winkel?</span>`, 360 - 180 - a, `360° − 90° − 90° − ${a}° = ${360 - 180 - a}°.`, { unit: "°", formel: "Viereck: Winkelsumme = 360°" });
+  }
+  // L5 – Profi
+  if (r.bool()) { const a = 2 * r.int(15, 50), base = (180 - a) / 2; return T(`<b>Gleichschenkliges Dreieck</b>: der Winkel an der Spitze ist ${a}°.<br><span class="q-sub">Wie groß ist EIN Basiswinkel?</span>`, base, `Basiswinkel = (180° − ${a}°) : 2 = ${base}°.`, { unit: "°", formel: "gleichschenklig: Basiswinkel = (180° − Spitze) : 2" }); }
+  const x = r.int(30, 70), y = r.int(30, 80), a = x + y; return T(`Ein <b>Außenwinkel</b> eines Dreiecks ist so groß wie die zwei nicht anliegenden Innenwinkel zusammen. Diese sind ${x}° und ${y}°.<br><span class="q-sub">Wie groß ist der Außenwinkel?</span>`, a, `Außenwinkel = ${x}° + ${y}° = ${a}°.`, { unit: "°", formel: "Außenwinkel = Summe der zwei fernen Innenwinkel" });
 }
 
 /* =========================================================
@@ -408,14 +470,49 @@ const BEH = ["Kiste", "Korb", "Tüte", "Schachtel", "Truhe", "Box", "Beutel"];
 const KIDS = ["Kinder", "Freunde", "Roboter", "Piraten", "Zwerge", "Feen", "Gäste"];
 
 function textaufgaben(L) {
-  const name = rng.pick(NAMEN), obj = rng.pick(OBJ);
-  if (L === 0) { const a = rng.int(3, 12), b = rng.int(3, 12); return T(`${name} hat ${a} ${obj} und findet noch ${b} dazu.<br><span class="q-sub">Wie viele ${obj} sind es jetzt?</span>`, a + b, `${a} + ${b} = ${a + b}.`); }
-  if (L === 1) { const a = rng.int(12, 40), b = rng.int(3, a - 1); return T(`${name} hat ${a} ${obj} und verschenkt ${b} davon.<br><span class="q-sub">Wie viele bleiben übrig?</span>`, a - b, `${a} − ${b} = ${a - b}.`); }
-  if (L === 2) { const beh = rng.pick(BEH), a = rng.int(3, 9), b = rng.int(3, 12); return T(`In jeder ${beh} sind ${b} ${obj}. Es gibt ${a} ${beh}n.<br><span class="q-sub">Wie viele ${obj} insgesamt?</span>`, a * b, `${a} · ${b} = ${a * b}.`); }
-  if (L === 3) { const kids = rng.pick(KIDS), b = rng.int(3, 9), each = rng.int(3, 12); const a = b * each; return T(`${a} ${obj} werden gerecht auf ${b} ${kids} verteilt.<br><span class="q-sub">Wie viele bekommt jede/r?</span>`, each, `${a} : ${b} = ${each}.`); }
-  if (L === 4) { const stk = rng.int(3, 8), preis = rng.int(2, 9), gezahlt = rng.pick([20, 50, 100]); const summe = stk * preis; return T(`${name} kauft ${stk} ${obj} für je ${preis} € und zahlt mit ${gezahlt} €.<br><span class="q-sub">Wie viel Rückgeld gibt es?</span>`, gezahlt - summe, `Erst ${stk} · ${preis} € = ${summe} €, dann ${gezahlt} € − ${summe} €.`, { unit: "€" }); }
-  const beh = rng.pick(BEH), voll = rng.int(4, 9), pro = rng.int(5, 12), extra = rng.int(3, 15);
-  return T(`${name} füllt ${voll} ${beh}n mit je ${pro} ${obj} und hat noch ${extra} ${obj} lose übrig.<br><span class="q-sub">Wie viele ${obj} sind es insgesamt?</span>`, voll * pro + extra, `${voll} · ${pro} + ${extra} = ${voll * pro + extra}. (Punkt vor Strich!)`);
+  const r = rng, name = r.pick(NAMEN), name2 = r.pick(NAMEN), obj = r.pick(OBJ), beh = r.pick(BEH), kids = r.pick(KIDS);
+  const sub = (s) => `<br><span class="q-sub">${s}</span>`;
+  if (L === 0) {
+    return r.pick([
+      () => { const a = r.int(3, 12), b = r.int(3, 12); return T(`${name} hat ${a} ${obj} und findet noch ${b} dazu.${sub("Wie viele " + obj + " sind es jetzt?")}`, a + b, `${a} + ${b} = ${a + b}.`); },
+      () => { const a = r.int(8, 18), b = r.int(2, a - 1); return T(`${name} hat ${a} ${obj} und gibt ${b} davon ab.${sub("Wie viele bleiben übrig?")}`, a - b, `${a} − ${b} = ${a - b}.`); },
+      () => { const a = r.int(4, 10); return T(`${name} und ${name2} haben jeweils ${a} ${obj}.${sub("Wie viele sind es zusammen?")}`, 2 * a, `${a} + ${a} = ${2 * a}.`); }
+    ])();
+  }
+  if (L === 1) {
+    return r.pick([
+      () => { const a = r.int(12, 40), b = r.int(3, a - 1); return T(`${name} hat ${a} ${obj} und verschenkt ${b} davon.${sub("Wie viele bleiben übrig?")}`, a - b, `${a} − ${b} = ${a - b}.`); },
+      () => { const a = r.int(2, 6), b = r.int(3, 9); return T(`${name} hat ${a} ${beh}n mit je ${b} ${obj}.${sub("Wie viele " + obj + " sind es insgesamt?")}`, a * b, `${a} · ${b} = ${a * b}.`); },
+      () => { const a = r.int(10, 25), b = r.int(5, 15), c = r.int(3, 10); return T(`${name} sammelt am Montag ${a}, am Dienstag ${b} und am Mittwoch ${c} ${obj}.${sub("Wie viele sind es zusammen?")}`, a + b + c, `${a} + ${b} + ${c} = ${a + b + c}.`); }
+    ])();
+  }
+  if (L === 2) {
+    return r.pick([
+      () => { const a = r.int(3, 9), b = r.int(3, 12); return T(`In jeder ${beh} sind ${b} ${obj}. Es gibt ${a} ${beh}n.${sub("Wie viele " + obj + " insgesamt?")}`, a * b, `${a} · ${b} = ${a * b}.`); },
+      () => { const each = r.int(2, 9), k = r.int(2, 6), tot = each * k; return T(`${tot} ${obj} werden gleichmäßig auf ${k} ${kids} verteilt.${sub("Wie viele bekommt jede/r?")}`, each, `${tot} : ${k} = ${each}.`); },
+      () => { const a = r.int(20, 60), b = r.int(10, 30), c = r.int(5, 20); return T(`${name} hat ${a} ${obj}, bekommt ${b} dazu und verliert dann ${c}.${sub("Wie viele " + obj + " sind es jetzt?")}`, a + b - c, `${a} + ${b} − ${c} = ${a + b - c}.`); }
+    ])();
+  }
+  if (L === 3) {
+    return r.pick([
+      () => { const b = r.int(3, 9), each = r.int(3, 12), a = b * each; return T(`${a} ${obj} werden gerecht auf ${b} ${kids} verteilt.${sub("Wie viele bekommt jede/r?")}`, each, `${a} : ${b} = ${each}.`); },
+      () => { const voll = r.int(4, 9), pro = r.int(5, 12), extra = r.int(3, 15); return T(`${name} füllt ${voll} ${beh}n mit je ${pro} ${obj} und hat noch ${extra} ${obj} übrig.${sub("Wie viele " + obj + " sind es insgesamt?")}`, voll * pro + extra, `${voll} · ${pro} + ${extra} = ${voll * pro + extra}. (Punkt vor Strich!)`); },
+      () => { const alt = r.int(7, 12), diff = r.int(3, 8); return T(`${name} ist ${alt} Jahre alt. ${name2} ist ${diff} Jahre älter.${sub("Wie alt ist " + name2 + "?")}`, alt + diff, `${alt} + ${diff} = ${alt + diff}.`, { unit: "Jahre" }); }
+    ])();
+  }
+  if (L === 4) {
+    return r.pick([
+      () => { const stk = r.int(3, 8), preis = r.int(2, 9), gezahlt = r.pick([20, 50, 100]), summe = stk * preis; return T(`${name} kauft ${stk} ${obj} für je ${preis} € und zahlt mit ${gezahlt} €.${sub("Wie viel Rückgeld gibt es?")}`, gezahlt - summe, `Erst ${stk} · ${preis} € = ${summe} €, dann ${gezahlt} € − ${summe} € = ${gezahlt - summe} €.`, { unit: "€" }); },
+      () => { const speed = r.int(4, 9), h = r.int(2, 6); return T(`${name} läuft ${speed} km pro Stunde und ist ${h} Stunden unterwegs.${sub("Wie viele Kilometer sind das?")}`, speed * h, `Strecke = Tempo · Zeit = ${speed} · ${h} = ${speed * h} km.`, { unit: "km" }); },
+      () => { const total = r.int(4, 9) * 6, k = r.pick([2, 3, 6]); return T(`${total} ${obj} werden auf ${k} ${kids} verteilt. Dann gibt jede/r 2 ${obj} ab.${sub("Wie viele behält jede/r?")}`, total / k - 2, `${total} : ${k} = ${total / k}, dann ${total / k} − 2 = ${total / k - 2}.`); }
+    ])();
+  }
+  // L5 – mehrschrittig
+  return r.pick([
+    () => { const voll = r.int(4, 9), pro = r.int(5, 12), extra = r.int(3, 15); return T(`${name} füllt ${voll} ${beh}n mit je ${pro} ${obj} und hat noch ${extra} ${obj} lose übrig.${sub("Wie viele " + obj + " sind es insgesamt?")}`, voll * pro + extra, `${voll} · ${pro} + ${extra} = ${voll * pro + extra}. (Punkt vor Strich!)`); },
+    () => { const preis = r.int(3, 9), stk = r.int(4, 8), rabatt = r.pick([1, 2]), summe = stk * preis - stk * rabatt; return T(`${stk} ${obj} kosten je ${preis} €. Heute gibt es ${rabatt} € Rabatt pro Stück.${sub("Wie viel kosten alle zusammen?")}`, summe, `Neuer Stückpreis: ${preis} − ${rabatt} = ${preis - rabatt} €, mal ${stk} = ${summe} €.`, { unit: "€" }); },
+    () => { const erw = r.int(2, 4), kind = r.int(3, 6), pe = r.pick([8, 10, 12]), pk = r.pick([4, 5, 6]), summe = erw * pe + kind * pk; return T(`Eintritt: Erwachsene ${pe} €, Kinder ${pk} €. Es kommen ${erw} Erwachsene und ${kind} Kinder.${sub("Wie viel kostet der Eintritt zusammen?")}`, summe, `${erw} · ${pe} + ${kind} · ${pk} = ${erw * pe} + ${kind * pk} = ${summe} €.`, { unit: "€" }); }
+  ])();
 }
 
 function gleichungen(L) {
@@ -441,14 +538,66 @@ function zahlenraetsel(L) {
 }
 
 function folgen(L) {
-  let seq = [], next, tipp;
-  if (L === 0) { const s = rng.int(1, 5), d = rng.int(2, 5); for (let i = 0; i < 4; i++) seq.push(s + i * d); next = s + 4 * d; tipp = `Es geht in ${d}er-Schritten weiter (+${d}).`; }
-  else if (L === 1) { const s = rng.int(5, 20), d = rng.int(3, 9); for (let i = 0; i < 4; i++) seq.push(s + i * d); next = s + 4 * d; tipp = `Immer +${d}.`; }
-  else if (L === 2) { const s = rng.int(40, 90), d = rng.int(3, 9); for (let i = 0; i < 4; i++) seq.push(s - i * d); next = s - 4 * d; tipp = `Immer −${d}.`; }
-  else if (L === 3) { const s = rng.int(1, 4), r = rng.pick([2, 3]); for (let i = 0; i < 4; i++) seq.push(s * Math.pow(r, i)); next = s * Math.pow(r, 4); tipp = `Jede Zahl wird mit ${r} malgenommen (·${r}).`; }
-  else if (L === 4) { const s = rng.int(1, 5); let cur = s, step = rng.int(1, 3); for (let i = 0; i < 4; i++) { seq.push(cur); cur += step; step++; } next = cur; tipp = "Der Abstand wächst jedes Mal um 1."; }
-  else { for (let i = 1; i <= 4; i++) seq.push(i * i); next = 25; tipp = "Das sind Quadratzahlen: 1·1, 2·2, 3·3, 4·4, 5·5."; }
-  return T(`${seq.join(", ")}, ?<br><span class="q-sub">Welche Zahl kommt als Nächstes?</span>`, next, tipp);
+  // Baut eine Folge-Aufgabe. Der Tipp nennt IMMER die Regel und die fertige Lösung.
+  const make = (seq, next, regel) =>
+    T(`${seq.join(", ")}, &nbsp;?<br><span class="q-sub">Welche Zahl kommt als Nächstes?</span>`, next,
+      `${regel} → Nächste Zahl: <b>${fmt(next)}</b>.`);
+  const arith = (s, d) => make([0, 1, 2, 3].map((i) => s + i * d), s + 4 * d,
+    d >= 0 ? `Regel: immer +${d} (immer ${d} dazu).` : `Regel: immer −${-d} (immer ${-d} weniger).`);
+  const geo = (s, r) => make([0, 1, 2, 3].map((i) => s * Math.pow(r, i)), s * Math.pow(r, 4),
+    `Regel: jede Zahl wird mit ${r} malgenommen (·${r}).`);
+
+  if (L === 0) return arith(rng.int(1, 6), rng.int(2, 5));
+  if (L === 1) return rng.bool() ? arith(rng.int(5, 20), rng.int(3, 9)) : arith(rng.int(60, 99), -rng.int(3, 9));
+  if (L === 2) {
+    return rng.pick([
+      () => arith(rng.int(50, 99), -rng.int(4, 9)),
+      () => geo(rng.int(2, 4), 2),
+      () => arith(rng.int(2, 6), rng.int(6, 12))
+    ])();
+  }
+  if (L === 3) {
+    return rng.pick([
+      () => geo(rng.int(1, 4), rng.pick([2, 3])),
+      () => { // wachsender Abstand (+1 je Schritt)
+        let cur = rng.int(1, 5), step = rng.int(1, 3); const seq = [];
+        for (let i = 0; i < 4; i++) { seq.push(cur); cur += step; step++; }
+        return make(seq, cur, "Regel: der Abstand wird jedes Mal um 1 größer.");
+      },
+      () => { // abwechselnd +a und +b
+        const a = rng.int(2, 5), b = rng.int(6, 9), s = rng.int(1, 6);
+        return make([s, s + a, s + a + b, s + 2 * a + b], s + 2 * a + 2 * b,
+          `Regel: abwechselnd +${a} und +${b}.`);
+      }
+    ])();
+  }
+  if (L === 4) {
+    return rng.pick([
+      () => { const k = rng.int(1, 4); return make([0, 1, 2, 3].map((i) => (k + i) * (k + i)), (k + 4) * (k + 4),
+        `Regel: Quadratzahlen (${k}·${k}, ${k + 1}·${k + 1}, …).`); },
+      () => { // wachsender Abstand (+2 je Schritt)
+        let cur = rng.int(1, 5), step = rng.int(2, 4); const seq = [];
+        for (let i = 0; i < 4; i++) { seq.push(cur); cur += step; step += 2; }
+        return make(seq, cur, "Regel: der Abstand wird jedes Mal um 2 größer.");
+      },
+      () => geo(rng.int(1, 3), rng.pick([3, 4]))
+    ])();
+  }
+  // L5 – Profi
+  return rng.pick([
+    () => { // Fibonacci-artig: Summe der beiden Vorgänger
+      const a = rng.int(1, 4), b = rng.int(a, 6);
+      return make([a, b, a + b, a + 2 * b], 2 * a + 3 * b,
+        "Regel: jede Zahl ist die Summe der beiden Zahlen davor.");
+    },
+    () => { const k = rng.int(1, 3); return make([0, 1, 2, 3].map((i) => Math.pow(k + i, 3)), Math.pow(k + 4, 3),
+      `Regel: Kubikzahlen (${k}·${k}·${k}, …).`); },
+    () => { // ·2, dann +1
+      let cur = rng.int(1, 3); const seq = [];
+      for (let i = 0; i < 4; i++) { seq.push(cur); cur = cur * 2 + 1; }
+      return make(seq, cur, "Regel: jede Zahl · 2, dann + 1.");
+    }
+  ])();
 }
 
 function negative(L) {
@@ -464,15 +613,51 @@ function negative(L) {
 
 function isPrime(n) { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; }
 function teilbarkeit(L) {
-  if (L === 0) { const n = rng.int(10, 99); const gerade = n % 2 === 0; return { q: `Ist ${n} gerade oder ungerade?`, ansNum: null, ansText: gerade ? "gerade" : "ungerade", mc: true, options: shuffleArr([gerade ? "gerade" : "ungerade", gerade ? "ungerade" : "gerade", "weder noch", "beides"]), tipp: "Endet die Zahl auf 0,2,4,6,8 ist sie gerade." }; }
-  if (L === 1) { const d = rng.pick([2, 5, 10]); const corr = d * rng.int(3, 12); const opts = [corr]; while (opts.length < 4) { const x = corr + rng.int(-9, 9); if (x > 0 && x % d !== 0 && !opts.includes(x)) opts.push(x); } return { q: `Welche Zahl ist durch ${d} teilbar?`, ansNum: corr, ansText: String(corr), mc: true, options: shuffleArr(opts), tipp: d === 2 ? "Durch 2 teilbar = gerade Zahl." : d === 5 ? "Durch 5 teilbar: endet auf 0 oder 5." : "Durch 10 teilbar: endet auf 0." }; }
-  if (L === 2) { const corr = 3 * rng.int(4, 30); const opts = [corr]; while (opts.length < 4) { const x = corr + rng.pick([-2, -1, 1, 2, 4, 5]); if (x > 0 && x % 3 !== 0 && !opts.includes(x)) opts.push(x); } return { q: `Welche Zahl ist durch 3 teilbar?`, ansNum: corr, ansText: String(corr), mc: true, options: shuffleArr(opts), tipp: "Quersumme durch 3 teilbar → Zahl durch 3 teilbar." }; }
-  if (L === 3) { const n = rng.pick([12, 18, 20, 24, 30, 36, 40]); const teiler = []; for (let i = 1; i <= n; i++) if (n % i === 0) teiler.push(i); const corr = rng.pick(teiler.filter((t) => t > 1 && t < n)); const opts = [corr]; while (opts.length < 4) { const x = rng.int(2, n - 1); if (n % x !== 0 && !opts.includes(x)) opts.push(x); } return { q: `Welche Zahl ist ein Teiler von ${n}?`, ansNum: corr, ansText: String(corr), mc: true, options: shuffleArr(opts), tipp: `Eine Zahl teilt ${n}, wenn ${n} : Zahl ohne Rest aufgeht.` }; }
+  if (L === 0) {
+    const n = rng.int(10, 99), gerade = n % 2 === 0;
+    return {
+      q: `Ist <b>${n}</b> gerade oder ungerade?`, ansNum: null, ansText: gerade ? "gerade" : "ungerade", mc: true,
+      options: shuffleArr([gerade ? "gerade" : "ungerade", gerade ? "ungerade" : "gerade", "weder noch", "beides"]),
+      tipp: `Endet eine Zahl auf 0, 2, 4, 6 oder 8, ist sie gerade – sonst ungerade. ${n} ist ${gerade ? "gerade" : "ungerade"}.`
+    };
+  }
+  if (L === 1) {
+    const d = rng.pick([2, 5, 10]), corr = d * rng.int(3, 12);
+    return {
+      q: `Welche dieser Zahlen ist durch <b>${d}</b> teilbar?`, ansNum: corr, ansText: String(corr), mc: true,
+      options: mcWrong(corr, () => corr + rng.int(-9, 9), (x) => x <= 0 || x % d === 0),
+      tipp: d === 2 ? "Durch 2 teilbar = gerade Zahl (endet auf 0, 2, 4, 6, 8)."
+        : d === 5 ? "Durch 5 teilbar: die Zahl endet auf 0 oder 5."
+          : "Durch 10 teilbar: die Zahl endet auf 0."
+    };
+  }
+  if (L === 2) {
+    const d = rng.pick([3, 4, 6]), corr = d * rng.int(4, 25);
+    return {
+      q: `Welche dieser Zahlen ist durch <b>${d}</b> teilbar?`, ansNum: corr, ansText: String(corr), mc: true,
+      options: mcWrong(corr, () => corr + rng.pick([-5, -4, -2, -1, 1, 2, 4, 5]), (x) => x <= 0 || x % d === 0),
+      tipp: d === 3 ? "Ist die Quersumme durch 3 teilbar, dann auch die Zahl."
+        : d === 4 ? "Durch 4 teilbar: die letzten beiden Ziffern bilden eine durch 4 teilbare Zahl."
+          : "Durch 6 teilbar: die Zahl ist gerade UND die Quersumme ist durch 3 teilbar."
+    };
+  }
+  if (L === 3) {
+    const n = rng.pick([12, 18, 20, 24, 30, 36, 40, 48, 60]);
+    const corr = rng.pick(divisors(n).filter((t) => t > 1 && t < n));
+    return {
+      q: `Welche dieser Zahlen ist ein <b>Teiler von ${n}</b>?`, ansNum: corr, ansText: String(corr), mc: true,
+      options: mcWrong(corr, () => rng.int(2, n - 1), (x) => n % x === 0),
+      tipp: `Eine Zahl ist ein Teiler von ${n}, wenn ${n} ohne Rest durch sie teilbar ist: ${n} : ${corr} = ${n / corr}.`
+    };
+  }
   // L4/L5: Primzahlen
-  const top = L === 4 ? 40 : 100;
-  let p; do { p = rng.int(L === 4 ? 5 : 20, top); } while (!isPrime(p));
-  const opts = [p]; while (opts.length < 4) { const x = rng.int(4, top); if (!isPrime(x) && !opts.includes(x)) opts.push(x); }
-  return { q: `Welche dieser Zahlen ist eine Primzahl?`, ansNum: p, ansText: String(p), mc: true, options: shuffleArr(opts), tipp: "Eine Primzahl ist nur durch 1 und sich selbst teilbar." };
+  const top = L === 4 ? 40 : 100, lo = L === 4 ? 5 : 20;
+  let p; do { p = rng.int(lo, top); } while (!isPrime(p));
+  return {
+    q: `Welche dieser Zahlen ist eine <b>Primzahl</b>?`, ansNum: p, ansText: String(p), mc: true,
+    options: mcWrong(p, () => rng.int(4, top), (x) => isPrime(x)),
+    tipp: `Eine Primzahl ist nur durch 1 und sich selbst teilbar. ${p} ist eine Primzahl.`
+  };
 }
 
 function potenzen(L) {
@@ -504,11 +689,15 @@ function buildTask(artId, level) {
   const wantInput = level >= 3 && !p.mc && numeric;
   const mode = wantInput ? "input" : "mc";
 
-  let options = p.options;
+  // Optionen IMMER als Strings behandeln (Generatoren dürfen Zahlen liefern).
+  let options = Array.isArray(p.options) ? p.options.map((o) => String(o)) : null;
   if (mode === "mc") {
-    if (!options || options.length !== 4 || !options.includes(p.ansText)) {
-      options = numeric ? numOpts(p.ansNum, p.ansText, p.optSpread) : fixedOpts(p.ansText, []);
+    const valid = options && options.length === 4 && new Set(options).size === 4 && options.includes(p.ansText);
+    if (!valid) {
+      options = numeric ? numOpts(p.ansNum, p.ansText, p.optSpread) : fixedOpts(p.ansText, options || []);
     }
+  } else {
+    options = null;
   }
   const ansNum = p.ansNum, ansText = p.ansText;
   const accept = (raw) => {
@@ -524,6 +713,7 @@ function buildTask(artId, level) {
     q: p.q, ansText, ansNum, numeric,
     unit: p.unit || "",
     tipp: p.tipp,
+    formel: p.formel || "",
     options: options || null,
     correct: ansText,
     accept

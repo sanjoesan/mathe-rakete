@@ -70,13 +70,19 @@ test("buildTask-Invarianten über alle Mathearten × Level (Stichprobe)", () => 
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test("Runde spielen (Multiple Choice, Level A): 5 Aufgaben → Ergebnis", () => {
+test("ROUND_SIZE ist 3", () => {
+  const w = boot();
+  assert.equal(w.eval("ROUND_SIZE"), 3);
+});
+
+test("Runde spielen (Multiple Choice, Level A): ROUND_SIZE Aufgaben → Ergebnis", () => {
   const w = boot();
   const doc = w.document;
-  w.eval('startRound("addition","A")');
+  const N = w.eval("ROUND_SIZE");
+  w.eval('startSingle("addition","A")');
   assert.ok(!doc.getElementById("viewGame").classList.contains("hidden"), "Spielansicht sichtbar");
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < N; i++) {
     const correct = w.eval("game.task.correct");
     const btn = [...doc.querySelectorAll(".options .option")].find((b) => b.textContent === correct);
     assert.ok(btn, "richtige Option vorhanden für " + correct);
@@ -86,24 +92,67 @@ test("Runde spielen (Multiple Choice, Level A): 5 Aufgaben → Ergebnis", () => 
     weiter.dispatchEvent(new w.Event("click"));
   }
   assert.ok(doc.querySelector(".result-card"), "Ergebnis-Karte erscheint");
-  assert.ok(w.eval("state.stats.geloest") >= 5, "gelöst-Zähler erhöht");
+  assert.ok(w.eval("state.stats.geloest") >= N, "gelöst-Zähler erhöht");
   assert.ok(w.eval('state.badges.includes("start")'), "Start-Abzeichen freigeschaltet");
 });
 
 test("Runde spielen (Eingabe, Level D): Ziffernfeld akzeptiert die Lösung", () => {
   const w = boot();
   const doc = w.document;
-  w.eval('startRound("addition","D")');
+  const N = w.eval("ROUND_SIZE");
+  w.eval('startSingle("addition","D")');
   assert.equal(w.eval("game.task.mode"), "input", "Level D ist Eingabe-Modus");
   assert.ok(doc.querySelector(".keypad"), "Ziffernfeld sichtbar");
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < N; i++) {
     // korrekte Lösung „eintippen" und absenden
     w.eval("game.input = game.task.ansText; submitInput();");
     assert.ok(w.eval("game.solved"), "Aufgabe als gelöst markiert");
     doc.querySelector(".step-next .btn").dispatchEvent(new w.Event("click"));
   }
   assert.ok(doc.querySelector(".result-card"), "Ergebnis-Karte erscheint");
+});
+
+test("Losfliegen-Reise iteriert durch die Mathearten", () => {
+  const w = boot();
+  const doc = w.document;
+  const N = w.eval("ROUND_SIZE");
+  w.eval("startJourney()");
+  const firstArt = w.eval("game.art");
+  assert.equal(w.eval("game.isJourney"), true, "Reise-Runde erkannt");
+  assert.equal(w.eval("journey.idx"), 0, "Reise startet bei Station 0");
+
+  // erste Station komplett lösen
+  for (let i = 0; i < N; i++) {
+    const correct = w.eval("game.task.correct");
+    const btn = [...doc.querySelectorAll(".options .option")].find((b) => b.textContent === correct);
+    btn.dispatchEvent(new w.Event("click"));
+    doc.querySelector(".step-next .btn").dispatchEvent(new w.Event("click"));
+  }
+  // Auf der Ergebnis-Karte zur nächsten Station gehen
+  assert.ok(doc.querySelector(".journey-note"), "Reise-Hinweis auf Ergebnis-Karte");
+  doc.querySelector(".result-btns .btn-primary").dispatchEvent(new w.Event("click"));
+  assert.equal(w.eval("journey.idx"), 1, "Reise zur nächsten Station gewechselt");
+  assert.notEqual(w.eval("game.art"), firstArt, "andere Matheart als zuvor");
+});
+
+test("Teilbarkeit/Primzahl hat immer genau eine richtige Option", () => {
+  const w = boot();
+  const bad = w.eval(`(() => {
+    const num = (o) => Number(String(o).replace(",", "."));
+    let problems = 0;
+    for (let L = 0; L < 6; L++) for (let n = 0; n < 200; n++) {
+      const t = buildTask("teilbarkeit", L);
+      if (t.mode !== "mc") continue;
+      let cnt = null, m;
+      if (/Primzahl/.test(t.q)) cnt = t.options.filter((o) => isPrime(num(o))).length;
+      else if ((m = t.q.match(/durch <?b?>?(\\d+)/))) { const d = +m[1]; cnt = t.options.filter((o) => num(o) % d === 0).length; }
+      else if ((m = t.q.match(/Teiler von (\\d+)/))) { const k = +m[1]; cnt = t.options.filter((o) => k % num(o) === 0).length; }
+      if (cnt !== null && cnt !== 1) problems++;
+    }
+    return problems;
+  })()`);
+  assert.equal(bad, 0, "keine Aufgabe mit mehreren richtigen Antworten");
 });
 
 test("Falsche Eingabe wird abgelehnt, nach 3 Versuchen Auflösung", () => {

@@ -188,6 +188,16 @@ main { max-width: 1080px; margin: 0 auto; padding: 18px 16px 60px; }
 .question .q-sub { display: block; font-family: var(--font); font-weight: 700; font-size: clamp(15px, 2.6vw, 19px); color: var(--muted); margin-top: 8px; }
 .question sup { font-size: .6em; }
 
+/* Formel-Hilfe (Geometrie: Fläche, Umfang, Volumen, Winkel) */
+.formel-chip {
+  display: inline-block; margin: 4px auto 0;
+  background: color-mix(in srgb, var(--accent) 12%, var(--card-2));
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--text); font-weight: 700; font-size: clamp(14px, 2.4vw, 17px);
+  padding: 7px 14px; border-radius: 999px; text-align: center;
+}
+.formel-chip b { color: var(--accent); }
+
 /* Antwort-Optionen (Multiple Choice) */
 .options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 22px; max-width: 460px; margin-left: auto; margin-right: auto; }
 .option {
@@ -257,6 +267,13 @@ main { max-width: 1080px; margin: 0 auto; padding: 18px 16px 60px; }
 .reward.perfect { background: var(--star); color: #5a4200; }
 .levelup { font-family: var(--font-head); font-weight: 800; color: var(--accent); font-size: 18px; margin: 8px 0; }
 .badge-pop { font-weight: 800; color: var(--good); margin: 4px 0; }
+.journey-note {
+  margin: 12px auto 0; max-width: 460px; padding: 12px 16px; border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--card-2));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  font-weight: 700; line-height: 1.5; color: var(--text);
+}
+.journey-note b { color: var(--accent); }
 .result-btns { display: flex; gap: 12px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 
 /* =========================================================

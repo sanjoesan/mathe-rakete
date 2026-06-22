@@ -161,14 +161,17 @@ function scrollIntoViewSoon(elem) {
    SPIEL-ABLAUF  (Runde = ROUND_SIZE Aufgaben)
    ========================================================= */
 let game = null;
+let journey = null; // Reise-Modus „Losfliegen": { list:[artId…], idx, level, stars }
 
 function startRound(artId, levelId) {
   const art = ART_BY_ID[artId], lvl = LEVEL_BY_ID[levelId];
   if (!art || !lvl) return;
+  const inJourney = !!(journey && journey.list[journey.idx] === artId);
   game = {
     art: artId, levelId, levelIdx: lvl.idx,
     total: ROUND_SIZE, cur: 0,
     roundStars: game && game.art === artId ? game.roundStars : 0,
+    isJourney: inJourney,
     results: [],
     task: null, attempts: 0, solved: false,
     input: "", startTime: Date.now(), qStartTime: 0
@@ -179,8 +182,24 @@ function startRound(artId, levelId) {
   $("#gameLevelBadge").style.background = lvl.farbe;
   $("#roundStars").textContent = game.roundStars;
   showView("game");
+  if (inJourney) toast(`🚀 Station ${journey.idx + 1}/${journey.list.length}: ${art.emoji} ${esc(art.name)}`, 1800);
   nextQuestion();
 }
+
+/* Reise durch alle Mathearten (der aktuellen Bereichs-Auswahl). */
+function startJourney() {
+  const list = MATHEARTEN.filter((a) => state.gruppe === "alle" || a.gruppe === state.gruppe).map((a) => a.id);
+  if (!list.length) return;
+  journey = { list, idx: 0, level: state.level, stars: 0 };
+  startRound(list[0], state.level);
+}
+function nextStation() {
+  if (!journey) return;
+  journey.idx = (journey.idx + 1) % journey.list.length;
+  if (journey.idx === 0) toast("🏁 Ganze Reise geschafft! Es geht von vorne los. 🎉", 2600);
+  startRound(journey.list[journey.idx], journey.level);
+}
+function startSingle(artId, levelId) { journey = null; startRound(artId, levelId); }
 
 function renderRoundBar() {
   const bar = $("#roundBar"); bar.innerHTML = "";
@@ -211,6 +230,9 @@ function renderQuestion() {
     (t.mode === "mc" ? "Tippe die richtige Antwort an 👇" : "Tippe deine Lösung ein 👇")));
 
   card.appendChild(el("div", "question", t.q));
+
+  // Formel-Hilfe (z.B. bei Fläche, Umfang, Volumen, Winkel)
+  if (t.formel) card.appendChild(el("div", "formel-chip", `📐 <b>Formel:</b> ${esc(t.formel)}`));
 
   if (t.mode === "mc") {
     const opts = el("div", "options");
@@ -359,6 +381,7 @@ function finishRound() {
   let xp = game.total * (8 + 4 * li) + firstCount * 4 + (perfectRound ? 20 : 0);
   state.sterne += stars; state.xp += xp;
   game.roundStars += stars;
+  if (game.isJourney && journey) journey.stars += stars;
   $("#roundStars").textContent = game.roundStars;
 
   const s = state.stats;
@@ -403,13 +426,21 @@ function renderResult({ firstCount, perfectRound, stars, xp, newBadges, levelUp,
   if (levelUp) card.appendChild(el("div", "levelup", `🎓 Level ${lvlAfter} erreicht!`));
   newBadges.forEach((b) => card.appendChild(el("div", "badge-pop", `🏅 Neues Abzeichen: <b>${b.emoji} ${esc(b.name)}</b>`)));
 
+  const inJourney = game.isJourney && journey;
+  if (inJourney) {
+    const nextArt = ART_BY_ID[journey.list[(journey.idx + 1) % journey.list.length]];
+    card.appendChild(el("div", "journey-note",
+      `🚀 Reise · Station <b>${journey.idx + 1}</b> von ${journey.list.length} geschafft &nbsp;·&nbsp; ⭐ ${journey.stars} auf der Reise gesammelt<br>` +
+      `Nächste Station: <b>${nextArt.emoji} ${esc(nextArt.name)}</b>`));
+  }
+
   const btns = el("div", "result-btns");
-  const next = el("button", "btn btn-primary", "➡️ Nächste Runde");
-  next.addEventListener("click", () => startRound(game.art, game.levelId));
+  const next = el("button", "btn btn-primary", inJourney ? "🚀 Nächste Station ▶" : "➡️ Nächste Runde");
+  next.addEventListener("click", () => { if (inJourney) nextStation(); else startRound(game.art, game.levelId); });
   const other = el("button", "btn btn-ghost", "🧮 Andere Matheart");
-  other.addEventListener("click", () => showView("home"));
+  other.addEventListener("click", () => { journey = null; showView("home"); });
   const home = el("button", "btn btn-ghost", "🏠 Startseite");
-  home.addEventListener("click", () => showView("home"));
+  home.addEventListener("click", () => { journey = null; showView("home"); });
   btns.appendChild(next); btns.appendChild(other); btns.appendChild(home);
   card.appendChild(btns);
 
@@ -480,7 +511,7 @@ function renderArten() {
     card.innerHTML = `<div class="theme-emoji">${a.emoji}</div>
       <div class="theme-name">${esc(a.name)}${mastered}</div>
       <div class="theme-meta">${solved ? "✅ " + solved + " gelöst" : "Level " + state.level}</div>`;
-    card.addEventListener("click", () => startRound(a.id, state.level));
+    card.addEventListener("click", () => startSingle(a.id, state.level));
     grid.appendChild(card);
   });
 }
@@ -557,7 +588,8 @@ function showView(name) {
 function openModal(id) { $(id).classList.remove("hidden"); }
 function closeModal(id) { $(id).classList.add("hidden"); }
 
-function play() { startRound(pick(MATHEARTEN).id, state.level); }
+function play() { startJourney(); }
+function playRandom() { startSingle(pick(MATHEARTEN).id, state.level); }
 
 function init() {
   document.body.className = "skin-" + state.skin;
@@ -571,8 +603,8 @@ function init() {
   $("#badgesClose").addEventListener("click", () => closeModal("#badgesModal"));
 
   $("#playBtn").addEventListener("click", play);
-  $("#randomBtn").addEventListener("click", play);
-  $("#backBtn").addEventListener("click", () => showView("home"));
+  $("#randomBtn").addEventListener("click", playRandom);
+  $("#backBtn").addEventListener("click", () => { journey = null; showView("home"); });
 
   $("#soundToggle").addEventListener("change", (e) => { state.sound = e.target.checked; save(); if (state.sound) sndGood(); });
   $("#speechToggle").addEventListener("change", (e) => { state.speech = e.target.checked; save(); });
